@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { User } from '../../models/user.model';
 import { v4 as uuidv4 } from 'uuid';
 import { CommonModule } from '@angular/common';
+import { GoogleAnalyticsService } from '../../services/google-analytics.service';
 
 @Component({
   selector: 'app-home',
@@ -21,7 +22,7 @@ export class HomeComponent implements OnInit {
   selectedRole!: 'voter' | 'observer';
 
   @Output() roleSelected = new EventEmitter<'voter' | 'observer'>();
-  constructor(private router: Router) {
+  constructor(private router: Router, private readonly googleAnalyticsService: GoogleAnalyticsService) {
     this.selectedRole = 'voter';
   }
   ngOnInit(): void {
@@ -47,6 +48,7 @@ export class HomeComponent implements OnInit {
       localStorage.setItem('poker-user', JSON.stringify(this.user));
     }
     this.router.navigate(['/room'] );
+    this.googleAnalyticsService.event("Entrar", {nome: this.name})
   }
 
   selectRole(role: 'voter' | 'observer') {
