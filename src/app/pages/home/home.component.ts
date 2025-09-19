@@ -48,7 +48,7 @@ export class HomeComponent implements OnInit {
       localStorage.setItem('poker-user', JSON.stringify(this.user));
     }
     this.router.navigate(['/room'] );
-    this.googleAnalyticsService.event("Entrar", {nome: this.name})
+    this.googleAnalyticsService.event("Entrar", {nome: this.name, type: this.selectedRole})
   }
 
   selectRole(role: 'voter' | 'observer') {

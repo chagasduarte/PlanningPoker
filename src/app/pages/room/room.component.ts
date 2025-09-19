@@ -6,6 +6,7 @@ import { CommonModule } from '@angular/common';
 import { SocketService } from '../../services/socket.service';
 import { PaperBall } from '../../models/ball.model';
 import { Coordenadas } from '../../models/coord.model';
+import { GoogleAnalyticsService } from '../../services/google-analytics.service';
 
 @Component({
   selector: 'app-room',
@@ -35,7 +36,8 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
   paperBalls: PaperBall[] = [];
   constructor(
     private socketService: SocketService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly googleAnalyticsService: GoogleAnalyticsService
   ) {}
 
   
@@ -50,7 +52,9 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     this.listenToUsers();
     this.listenToReveal();
     this.listenToReset();
-    this.listenToThrowBall()
+    this.listenToThrowBall();
+    this.googleAnalyticsService.event("view_page", this.user);
+
   }
 
   ngOnDestroy() {
@@ -109,6 +113,15 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     this.selectedCard = card;
     if (this.user.role === 'observer') return;
     this.socketService.vote(this.user.id, card);
+    this.googleAnalyticsService.event("view_promotion", {
+      items: [{
+        promotion_id: 'popup_desconto_10',
+        promotion_name: 'Popup Desconto Newsletter',
+        creative_name: 'popup_banner_cadastro',
+        creative_slot: 'home_page_top',
+        location_id: 'home'
+      }]
+    });
   }
 
   revealCards() {
