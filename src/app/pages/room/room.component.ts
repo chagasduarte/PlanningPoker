@@ -1,4 +1,5 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Inject, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { User } from '../../models/user.model';
 import { ActivatedRoute, Router } from '@angular/router';
 import { v4 as uuidv4 } from 'uuid';
@@ -37,7 +38,8 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
   constructor(
     private socketService: SocketService,
     private readonly router: Router,
-    private readonly googleAnalyticsService: GoogleAnalyticsService
+    private readonly googleAnalyticsService: GoogleAnalyticsService,
+    @Inject(PLATFORM_ID) private platformId: Object
   ) { }
 
 
@@ -62,8 +64,10 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngAfterViewInit() {
-    this.updateSize();
-    window.addEventListener('resize', () => this.updateSize());
+    if (isPlatformBrowser(this.platformId)) {
+      this.updateSize();
+      window.addEventListener('resize', () => this.updateSize());
+    }
   }
 
   askUserInfo() {
@@ -234,17 +238,40 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
   animateBalls2() {
     this.paperBalls = this.paperBalls.map(ball => {
       if (ball.progress >= 1 && !ball.impacting) {
-        // Acabou de chegar no destino → iniciar efeito de impacto
-        return { ...ball, impacting: true };
+        // Impact starts: calculate initial bounce/physics values
+        const reboundX = (Math.random() - 0.5) * 4; // Random side bounce
+        const reboundY = -2 - Math.random() * 3;     // Bounce up
+        const rotationVr = (Math.random() - 0.5) * 20;
+
+        return {
+          ...ball,
+          impacting: true,
+          vx: reboundX,
+          vy: reboundY,
+          rotation: 0,
+          vr: rotationVr
+        };
       }
 
-      if (ball.progress >= 1.6) {
-        // permitir tempo para a animação de 0.3s (progress 1.0 -> 1.3+)
+      if (ball.progress >= 2.5) {
         return { ...ball, isVisible: false };
       }
 
       if (ball.impacting) {
-        return { ...ball, progress: ball.progress + 0.03 };
+        // Physics pass
+        const gravity = 0.2;
+        const nextVy = (ball.vy || 0) + gravity;
+        const nextVx = (ball.vx || 0) * 0.98; // Air friction
+
+        return {
+          ...ball,
+          x: ball.x + (ball.vx || 0),
+          y: ball.y + (ball.vy || 0),
+          vy: nextVy,
+          vx: nextVx,
+          rotation: (ball.rotation || 0) + (ball.vr || 0),
+          progress: ball.progress + 0.03
+        };
       }
 
       const newProgress = ball.progress + 0.03;
@@ -258,7 +285,7 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
       const newY = startY + (ball.targetY - startY) * t - curve * 100;
 
       return { ...ball, x: newX, y: newY, progress: newProgress };
-    }).filter(ball => ball.isVisible || ball.progress < 1.7);
+    }).filter(ball => ball.isVisible || ball.progress < 2.6);
   }
 
 

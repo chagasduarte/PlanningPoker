@@ -7,5 +7,9 @@ export interface PaperBall {
   progress: number;
   isVisible: boolean;
   id?: string;
-  impacting?: boolean; // novo
+  impacting?: boolean;
+  vx?: number;
+  vy?: number;
+  rotation?: number;
+  vr?: number;
 }
