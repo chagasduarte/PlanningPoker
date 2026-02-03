@@ -6,5 +6,6 @@ export interface PaperBall {
   fromPlayer: number;
   progress: number;
   isVisible: boolean;
+  id?: string;
   impacting?: boolean; // novo
 }

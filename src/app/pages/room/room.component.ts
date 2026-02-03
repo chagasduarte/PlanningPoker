@@ -18,13 +18,13 @@ import { GoogleAnalyticsService } from '../../services/google-analytics.service'
   styleUrl: './room.component.scss'
 })
 export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
- 
+
   user!: User;
   users: User[] = [];
   topUsers: User[] = [];
   bottomUsers: User[] = [];
   leftUsers: User[] = [];
-  rightUsers: User[] = []; 
+  rightUsers: User[] = [];
   cards: string[] = ["PP", "P", "M", "G"];
   selectedCard: string | null = null;
   allVoted = false;
@@ -38,13 +38,13 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     private socketService: SocketService,
     private readonly router: Router,
     private readonly googleAnalyticsService: GoogleAnalyticsService
-  ) {}
+  ) { }
 
-  
+
   ngOnInit(): void {
     this.socketService.onUserLogged();
     this.socketService.onInit().subscribe(x => {
-        this.revealed = x;
+      this.revealed = x;
     })
     this.intervalId = setInterval(() => this.animateBalls2(), 16);
 
@@ -85,24 +85,24 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
       this.revealed = true;
       var primeira = "";
       this.users.forEach(x => {
-        if(x.role == "voter"){
+        if (x.role == "voter") {
           primeira = x.card || "";
         }
       })
       const todosIguais = this.users.every(user => (user.card == primeira && user.role == 'voter') || (user.role == 'observer'));
-      if(todosIguais){
+      if (todosIguais) {
         this.soltarConfetes()
       }
     });
   }
-  listenToReset(){
+  listenToReset() {
     this.socketService.onReset().subscribe(() => {
       this.selectedCard = null;
       this.revealed = false;
     })
   }
 
-  listenToThrowBall(){
+  listenToThrowBall() {
     this.socketService.onThrowBall().subscribe(x => {
       this.throwPaperBall(x);
     })
@@ -137,7 +137,7 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     const voted = voters.filter(u => u.card !== undefined);
     this.allVoted = voters.length > 0 && voters.length === voted.length;
   }
-  
+
   isCurrentUser(user: User): boolean {
     return user.id === this.user.id;
   }
@@ -146,17 +146,17 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     return this.revealed ? (card || '') : '🂠'; // 🂠 = carta virada
   }
 
-  distribuiUsers(){
+  distribuiUsers() {
     this.topUsers = this.users.slice(0, 3);
-    this.rightUsers = this.users.slice(3,5);
-    this.bottomUsers = this.users.slice(5,8);
-    this.leftUsers = this.users.slice(8,10);
+    this.rightUsers = this.users.slice(3, 5);
+    this.bottomUsers = this.users.slice(5, 8);
+    this.leftUsers = this.users.slice(8, 10);
   }
 
-  updateUserFromStorage(){
-     if (typeof localStorage != 'undefined') {
+  updateUserFromStorage() {
+    if (typeof localStorage != 'undefined') {
       const jsonuser = localStorage.getItem("poker-user");
-      if(jsonuser)
+      if (jsonuser)
         this.user = JSON.parse(jsonuser);
     }
   }
@@ -167,7 +167,7 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
- 
+
 
   updateSize() {
     const rect = this.gameAreaRef.nativeElement.getBoundingClientRect();
@@ -194,51 +194,57 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     }).filter(ball => ball.isVisible || ball.progress < 1.2);
   }
 
-  callThrowPaperBall( button: HTMLElement) {
+  callThrowPaperBall(button: HTMLElement) {
     const rect = button.getBoundingClientRect();
-    const pageWidth = window.innerWidth;
-    const pageHeight = window.innerHeight;
+    const gameRect = this.gameAreaRef.nativeElement.getBoundingClientRect();
+
+    const relativeX = (rect.left + rect.width / 2) - gameRect.left;
+    const relativeY = (rect.top + rect.height / 2) - gameRect.top;
 
     const coord: Coordenadas = {
-      x: ((rect.left + rect.width / 2) / pageWidth) * 100,
-      y: ((rect.top) / pageHeight) * 100
-    }
-    debugger;
+      x: (relativeX / gameRect.width) * 100,
+      y: (relativeY / gameRect.height) * 100
+    };
+
     this.socketService.throwBall(coord);
   }
 
   throwPaperBall(button: Coordenadas) {
-    
+
     const x = button.x;
     const y = button.y;
 
-    const targetX = this.gameSize.width * (x/100);
-    const targetY = this.gameSize.height * (y/100);
+    const targetX = this.gameSize.width * (x / 100);
+    const targetY = this.gameSize.height * (y / 100);
 
     const newBall = {
       x: this.gameSize.width * 0.95,
-      y: this.gameSize.height * y/100,
+      y: this.gameSize.height * y / 100,
       targetX,
       targetY,
       fromPlayer: 0,
       progress: 0,
+      id: uuidv4(),
       isVisible: true,
     };
 
     this.paperBalls.push(newBall);
   }
-    
+
   animateBalls2() {
     this.paperBalls = this.paperBalls.map(ball => {
       if (ball.progress >= 1 && !ball.impacting) {
         // Acabou de chegar no destino → iniciar efeito de impacto
-        this.triggerImpactEffect(ball);
-        return { ...ball, impacting: true }; // manter visível por mais 1 frame
+        return { ...ball, impacting: true };
       }
 
-      if (ball.progress >= 1.1) {
-        // depois de um curto tempo, remover
+      if (ball.progress >= 1.6) {
+        // permitir tempo para a animação de 0.3s (progress 1.0 -> 1.3+)
         return { ...ball, isVisible: false };
+      }
+
+      if (ball.impacting) {
+        return { ...ball, progress: ball.progress + 0.03 };
       }
 
       const newProgress = ball.progress + 0.03;
@@ -252,44 +258,25 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
       const newY = startY + (ball.targetY - startY) * t - curve * 100;
 
       return { ...ball, x: newX, y: newY, progress: newProgress };
-    }).filter(ball => ball.isVisible || ball.progress < 1.2);
+    }).filter(ball => ball.isVisible || ball.progress < 1.7);
   }
 
-  triggerImpactEffect(ball: PaperBall) {
-    const ballId = `ball-${ball.fromPlayer}`;
-    const el = document.getElementById(ballId);
-    if (!el) return;
 
-    let scale = 1;
-    let step = 0.1;
-    let count = 0;
-
-    const interval = setInterval(() => {
-      scale = count % 2 === 0 ? 1.2 : 0.9;
-      el.style.transform = `translate(-50%, -50%) scale(${scale})`;
-
-      count++;
-      if (count >= 4) {
-        clearInterval(interval);
-        el.style.transform = `translate(-50%, -50%) scale(1)`;
-      }
-    }, 50);
-  }
 
   soltarConfetes() {
-    
+
     // Aqui um exemplo simples com uma lib de confetes
-    const script = document.createElement("script");
-    script.src = "https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js";
-    script.onload = () => {
-      confetti({
-          particleCount: 300,
-          spread: 180,  // Dispersão maior
-          origin: { x: 0.5, y: 0.5 }, // Parte do centro da tela
-          colors: ['#ff0', '#0f0', '#0ff']
-        });
-    };
-    document.body.appendChild(script);
+    // const script = document.createElement("script");
+    // script.src = "https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js";
+    // script.onload = () => {
+    //   confetti({
+    //       particleCount: 300,
+    //       spread: 180,  // Dispersão maior
+    //       origin: { x: 0.5, y: 0.5 }, // Parte do centro da tela
+    //       colors: ['#ff0', '#0f0', '#0ff']
+    //     });
+    // };
+    // document.body.appendChild(script);
   }
 
 }
