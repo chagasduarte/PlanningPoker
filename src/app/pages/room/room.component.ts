@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, Inject, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, Inject, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { User } from '../../models/user.model';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -8,6 +8,8 @@ import { SocketService } from '../../services/socket.service';
 import { PaperBall } from '../../models/ball.model';
 import { Coordenadas } from '../../models/coord.model';
 import { GoogleAnalyticsService } from '../../services/google-analytics.service';
+import confetti from 'canvas-confetti';
+import { Howl } from 'howler';
 
 @Component({
   selector: 'app-room',
@@ -33,6 +35,13 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
   @ViewChild('gameArea') gameAreaRef!: ElementRef;
   gameSize = { width: 0, height: 0 };
   intervalId: any;
+  celebrationSound: Howl | null = null;
+  isCelebrating = false;
+  canDrag = false;
+  userOffsets: { [userId: string]: { x: number, y: number } } = {};
+  draggingUserId: string | null = null;
+  dragStartMouse: { x: number, y: number } = { x: 0, y: 0 };
+  dragStartOffset: { x: number, y: number } = { x: 0, y: 0 };
 
   paperBalls: PaperBall[] = [];
   constructor(
@@ -56,7 +65,7 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     this.listenToReset();
     this.listenToThrowBall();
     this.googleAnalyticsService.event("view_page", this.user);
-
+    this.initSounds();
   }
 
   ngOnDestroy() {
@@ -103,6 +112,9 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     this.socketService.onReset().subscribe(() => {
       this.selectedCard = null;
       this.revealed = false;
+      this.isCelebrating = false;
+      this.canDrag = false;
+      this.userOffsets = {};
     })
   }
 
@@ -290,20 +302,75 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
 
 
 
-  soltarConfetes() {
+  initSounds() {
+    if (isPlatformBrowser(this.platformId)) {
+      this.celebrationSound = new Howl({
+        src: ['assets/sounds/celebration.mp3']
+      });
+    }
+  }
 
-    // Aqui um exemplo simples com uma lib de confetes
-    // const script = document.createElement("script");
-    // script.src = "https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js";
-    // script.onload = () => {
-    //   confetti({
-    //       particleCount: 300,
-    //       spread: 180,  // Dispersão maior
-    //       origin: { x: 0.5, y: 0.5 }, // Parte do centro da tela
-    //       colors: ['#ff0', '#0f0', '#0ff']
-    //     });
-    // };
-    // document.body.appendChild(script);
+  soltarConfetes() {
+    this.isCelebrating = true;
+    this.canDrag = false;
+
+    // Gera posições aleatórias para a "dança"
+    this.users.forEach(u => {
+      this.userOffsets[u.id] = {
+        x: (Math.random() - 0.5) * 200,
+        y: (Math.random() - 0.5) * 200
+      };
+    });
+
+    confetti({
+      particleCount: 300,
+      spread: 180,
+      origin: { x: 0.5, y: 0.5 },
+      colors: ['#ff0', '#0f0', '#0ff']
+    });
+
+    if (this.celebrationSound) {
+      this.celebrationSound.play();
+    }
+
+    // Após 5 segundos, para de tremer mas mantém a posição e permite arrastar
+    setTimeout(() => {
+      this.isCelebrating = false;
+      this.canDrag = true;
+    }, 5000);
+  }
+
+  onMouseDown(event: MouseEvent, userId: string) {
+    if (!this.canDrag) return;
+    this.draggingUserId = userId;
+    this.dragStartMouse = { x: event.clientX, y: event.clientY };
+    const currentOffset = this.userOffsets[userId] || { x: 0, y: 0 };
+    this.dragStartOffset = { ...currentOffset };
+    event.preventDefault();
+  }
+
+  @HostListener('window:mousemove', ['$event'])
+  onMouseMove(event: MouseEvent) {
+    if (!this.draggingUserId) return;
+
+    const dx = event.clientX - this.dragStartMouse.x;
+    const dy = event.clientY - this.dragStartMouse.y;
+
+    this.userOffsets[this.draggingUserId] = {
+      x: this.dragStartOffset.x + dx,
+      y: this.dragStartOffset.y + dy
+    };
+  }
+
+  @HostListener('window:mouseup')
+  onMouseUp() {
+    this.draggingUserId = null;
+  }
+
+  getUserOffset(userId: string) {
+    const offset = this.userOffsets[userId];
+    if (!offset) return 'translate(0px, 0px)';
+    return `translate(${offset.x}px, ${offset.y}px)`;
   }
 
 }

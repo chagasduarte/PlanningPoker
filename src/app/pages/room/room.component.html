@@ -6,7 +6,9 @@
     <div class="main-area">
         <div class="users-left">
             <div class="user-card" *ngFor="let user of leftUsers" [id]="'user-' + user.id" #button
-                (click)="callThrowPaperBall(button)">
+                [class.shaking]="isCelebrating" [class.draggable]="canDrag"
+                [ngStyle]="{'top.px': userOffsets[user.id]?.y, 'left.px': userOffsets[user.id]?.x}"
+                (mousedown)="onMouseDown($event, user.id)" (click)="!canDrag && callThrowPaperBall(button)">
 
                 <div class="user-avatar" [class.voted]="user.card" [class.revailed]="revealed"
                     [class.observe]="user.role == 'observer'">
@@ -18,7 +20,9 @@
 
         <div class="users-top">
             <div class="user-card" *ngFor="let user of topUsers" [id]="'user-' + user.id" #button
-                (click)="callThrowPaperBall(button)">
+                [class.shaking]="isCelebrating" [class.draggable]="canDrag"
+                [ngStyle]="{'top.px': userOffsets[user.id]?.y, 'left.px': userOffsets[user.id]?.x}"
+                (mousedown)="onMouseDown($event, user.id)" (click)="!canDrag && callThrowPaperBall(button)">
 
                 <div class="user-avatar" [class.voted]="user.card" [class.revailed]="revealed"
                     [class.observe]="user.role == 'observer'">
@@ -35,7 +39,10 @@
         </div>
 
         <div class="users-right">
-            <div class="user-card" *ngFor="let user of bottomUsers" #button (click)="callThrowPaperBall(button)">
+            <div class="user-card" *ngFor="let user of bottomUsers" #button [class.shaking]="isCelebrating"
+                [class.draggable]="canDrag"
+                [ngStyle]="{'top.px': userOffsets[user.id]?.y, 'left.px': userOffsets[user.id]?.x}"
+                (mousedown)="onMouseDown($event, user.id)" (click)="!canDrag && callThrowPaperBall(button)">
                 <div class="user-avatar" [class.voted]="user.card" [class.revailed]="this.revealed"
                     [class.observe]="user.role == 'observer'">
                     <span>{{ user.card }}</span>
@@ -45,7 +52,10 @@
         </div>
 
         <div class="users-button">
-            <div class="user-card" *ngFor="let user of rightUsers" #button (click)="callThrowPaperBall(button)">
+            <div class="user-card" *ngFor="let user of rightUsers" #button [class.shaking]="isCelebrating"
+                [class.draggable]="canDrag"
+                [ngStyle]="{'top.px': userOffsets[user.id]?.y, 'left.px': userOffsets[user.id]?.x}"
+                (mousedown)="onMouseDown($event, user.id)" (click)="!canDrag && callThrowPaperBall(button)">
                 <div class="user-avatar" [class.voted]="user.card" [class.revailed]="this.revealed"
                     [class.observe]="user.role == 'observer'">
                     <span>{{ user.card }}</span>
