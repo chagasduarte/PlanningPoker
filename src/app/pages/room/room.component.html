@@ -1,6 +1,11 @@
 <div #gameArea class="poker-room game-area">
     <div class="user">
-        <span>{{user.name}}</span>
+        <div class="user-info">
+            <span>{{user.name}}</span>
+            <button class="btn-mute" (click)="toggleMute()" [title]="isMuted ? 'Ativar som' : 'Desativar som'">
+                {{ isMuted ? '🔇' : '🔊' }}
+            </button>
+        </div>
         <button class="btn btn-success btn-sm" (click)="logout()">logout</button>
     </div>
     <div class="main-area">

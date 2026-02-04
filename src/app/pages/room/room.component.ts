@@ -36,8 +36,10 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
   gameSize = { width: 0, height: 0 };
   intervalId: any;
   celebrationSound: Howl | null = null;
+  harlemShakeSound: Howl | null = null;
   isCelebrating = false;
   canDrag = false;
+  isMuted = false;
   userOffsets: { [userId: string]: { x: number, y: number } } = {};
   draggingUserId: string | null = null;
   dragStartMouse: { x: number, y: number } = { x: 0, y: 0 };
@@ -66,6 +68,7 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     this.listenToThrowBall();
     this.googleAnalyticsService.event("view_page", this.user);
     this.initSounds();
+    this.loadMutePreference();
   }
 
   ngOnDestroy() {
@@ -115,6 +118,7 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
       this.isCelebrating = false;
       this.canDrag = false;
       this.userOffsets = {};
+      this.harlemShakeSound?.stop();
     })
   }
 
@@ -304,8 +308,8 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
 
   initSounds() {
     if (isPlatformBrowser(this.platformId)) {
-      this.celebrationSound = new Howl({
-        src: ['assets/sounds/celebration.mp3']
+      this.harlemShakeSound = new Howl({
+        src: ['/assets/sounds/harlem-shake.mp3']
       });
     }
   }
@@ -329,15 +333,38 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
       colors: ['#ff0', '#0f0', '#0ff']
     });
 
-    if (this.celebrationSound) {
+    if (this.celebrationSound && !this.isMuted) {
       this.celebrationSound.play();
+    }
+
+    if (this.harlemShakeSound && !this.isMuted) {
+      this.harlemShakeSound.play();
     }
 
     // Após 5 segundos, para de tremer mas mantém a posição e permite arrastar
     setTimeout(() => {
       this.isCelebrating = false;
       this.canDrag = true;
+      this.harlemShakeSound?.fade(1, 0, 1000);
+      setTimeout(() => this.harlemShakeSound?.stop(), 1000);
     }, 5000);
+  }
+
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    localStorage.setItem('poker-muted', JSON.stringify(this.isMuted));
+    if (this.isMuted) {
+      this.harlemShakeSound?.stop();
+    }
+  }
+
+  loadMutePreference() {
+    if (typeof localStorage !== 'undefined') {
+      const muted = localStorage.getItem('poker-muted');
+      if (muted) {
+        this.isMuted = JSON.parse(muted);
+      }
+    }
   }
 
   onMouseDown(event: MouseEvent, userId: string) {
