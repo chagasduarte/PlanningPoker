@@ -40,7 +40,7 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
   isCelebrating = false;
   canDrag = false;
   isMuted = false;
-  userOffsets: { [userId: string]: { x: number, y: number } } = {};
+  userOffsets: { [userId: string]: { x: number, y: number } | undefined } = {};
   draggingUserId: string | null = null;
   dragStartMouse: { x: number, y: number } = { x: 0, y: 0 };
   dragStartOffset: { x: number, y: number } = { x: 0, y: 0 };
@@ -55,20 +55,24 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
 
 
   ngOnInit(): void {
-    this.socketService.onUserLogged();
-    this.socketService.onInit().subscribe(x => {
-      this.revealed = x;
-    })
-    this.intervalId = setInterval(() => this.animateBalls2(), 16);
+    if (isPlatformBrowser(this.platformId)) {
+      this.socketService.onUserLogged();
+      this.socketService.onInit().subscribe(x => {
+        this.revealed = x;
+      });
+      this.intervalId = setInterval(() => this.animateBalls2(), 16);
 
-    this.askUserInfo();
-    this.listenToUsers();
-    this.listenToReveal();
-    this.listenToReset();
-    this.listenToThrowBall();
-    this.googleAnalyticsService.event("view_page", this.user);
-    this.initSounds();
-    this.loadMutePreference();
+      this.askUserInfo();
+      this.listenToUsers();
+      this.listenToReveal();
+      this.listenToReset();
+      this.listenToThrowBall();
+      if (this.user) {
+        this.googleAnalyticsService.event("view_page", this.user);
+      }
+      this.initSounds();
+      this.loadMutePreference();
+    }
   }
 
   ngOnDestroy() {
@@ -181,9 +185,9 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
   logout() {
-    if (typeof localStorage != 'undefined') {
+    if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem("poker-user");
-      window.location.href = "/"
+      this.router.navigate(['/']);
     }
   }
 

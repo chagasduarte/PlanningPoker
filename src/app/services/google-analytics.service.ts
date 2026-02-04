@@ -6,8 +6,10 @@ declare let gtag: Function;
   providedIn: 'root'
 })
 export class GoogleAnalyticsService {
-  
+
   event(action: string, params: any) {
-    gtag('event', action, params);
+    if (typeof gtag === 'function') {
+      gtag('event', action, params);
+    }
   }
 }

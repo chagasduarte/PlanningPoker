@@ -1,4 +1,5 @@
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, Inject, OnInit, Output, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { User } from '../../models/user.model';
@@ -22,20 +23,24 @@ export class HomeComponent implements OnInit {
   selectedRole!: 'voter' | 'observer';
 
   @Output() roleSelected = new EventEmitter<'voter' | 'observer'>();
-  constructor(private router: Router, private readonly googleAnalyticsService: GoogleAnalyticsService) {
+  constructor(
+    private router: Router,
+    private readonly googleAnalyticsService: GoogleAnalyticsService,
+    @Inject(PLATFORM_ID) private platformId: Object
+  ) {
     this.selectedRole = 'voter';
   }
   ngOnInit(): void {
-    if (typeof localStorage != 'undefined') {
+    if (isPlatformBrowser(this.platformId)) {
       const jsonuser = localStorage.getItem("poker-user");
-      if(jsonuser){
-        window.location.href = '/room'
+      if (jsonuser) {
+        this.router.navigate(['/room']);
       }
     }
   }
 
   enterRoom() {
-    if (this.name == ""){
+    if (this.name == "") {
       this.name = "Desmamado";
     }
     if (typeof localStorage != 'undefined') {
@@ -44,11 +49,11 @@ export class HomeComponent implements OnInit {
         name: this.name,
         role: this.selectedRole
       }
-      
+
       localStorage.setItem('poker-user', JSON.stringify(this.user));
     }
-    this.router.navigate(['/room'] );
-    this.googleAnalyticsService.event("Entrar", {nome: this.name, type: this.selectedRole})
+    this.router.navigate(['/room']);
+    this.googleAnalyticsService.event("Entrar", { nome: this.name, type: this.selectedRole })
   }
 
   selectRole(role: 'voter' | 'observer') {
