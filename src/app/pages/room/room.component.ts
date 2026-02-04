@@ -187,7 +187,8 @@ export class RoomComponent implements OnInit, OnDestroy, AfterViewInit {
   logout() {
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem("poker-user");
-      this.router.navigate(['/']);
+      this.socketService.reset(); // Disconnect from socket
+      window.location.href = '/'; // Force full page reload to clear state
     }
   }
 
