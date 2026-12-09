@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { takeReturnTo } from '../lib/storage';
 
-/** Recebe o JWT no fragmento da URL após o OAuth (/auth/callback#token=...). */
+/** Recebe o JWT no fragmento da URL após o OAuth (/login/callback#token=...). */
 export default function AuthCallback() {
   const navigate = useNavigate();
   const { login } = useAuth();

@@ -1,6 +1,9 @@
 import { getToken } from './storage';
 
-export const SERVER_URL = (import.meta.env.VITE_SERVER_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+// Dev: API em localhost:3000. Produção: mesma origem do site (proxy reverso), salvo se VITE_SERVER_URL for definido.
+export const SERVER_URL = (
+  import.meta.env.VITE_SERVER_URL || (import.meta.env.DEV ? 'http://localhost:3000' : window.location.origin)
+).replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string) {

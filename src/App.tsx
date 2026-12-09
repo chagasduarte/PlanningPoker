@@ -19,8 +19,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/auth/callback" element={<AuthCallback />} />
-      <Route path="/rooms" element={<RequireAuth><Lobby /></RequireAuth>} />
+      <Route path="/login/callback" element={<AuthCallback />} />
+      <Route path="/lobby" element={<RequireAuth><Lobby /></RequireAuth>} />
       <Route path="/room/:roomId" element={<RequireAuth><Room /></RequireAuth>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

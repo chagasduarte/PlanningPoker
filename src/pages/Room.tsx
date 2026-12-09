@@ -37,7 +37,7 @@ export default function Room() {
     return (
       <div className="home text-white text-center pt-5">
         <p>{load.state === 'notfound' ? 'Sala não encontrada.' : 'Não foi possível carregar a sala.'}</p>
-        <Link to="/rooms" className="btn btn-light btn-sm">Voltar às salas</Link>
+        <Link to="/lobby" className="btn btn-light btn-sm">Voltar às salas</Link>
       </div>
     );
   }
@@ -67,7 +67,7 @@ export default function Room() {
             onChange={(e) => setInput(e.target.value)}
           />
           <button className="btn btn-primary" disabled={!input}>Entrar</button>
-          <Link to="/rooms" className="btn btn-link text-white">Voltar</Link>
+          <Link to="/lobby" className="btn btn-link text-white">Voltar</Link>
         </form>
       </div>
     );

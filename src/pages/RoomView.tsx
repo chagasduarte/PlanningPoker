@@ -40,7 +40,7 @@ export default function RoomView({ room, password, onJoinError }: Props) {
     onJoinError,
     onRoomClosed: () => {
       alert('A sala foi encerrada pelo dono.');
-      navigate('/rooms', { replace: true });
+      navigate('/lobby', { replace: true });
     },
   });
 
@@ -71,7 +71,7 @@ export default function RoomView({ room, password, onJoinError }: Props) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const leave = () => navigate('/rooms'); // desmontar a sala desconecta o socket
+  const leave = () => navigate('/lobby'); // desmontar a sala desconecta o socket
   const logout = async () => {
     await signOut();
     navigate('/', { replace: true });

@@ -63,7 +63,7 @@ export default function Home() {
     e.preventDefault();
     saveRole(role);
     trackEvent('Entrar', { type: role });
-    navigate('/rooms');
+    navigate('/lobby');
   };
 
   return (
