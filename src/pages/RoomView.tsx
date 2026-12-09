@@ -6,7 +6,7 @@ import { useAuth } from '../auth';
 import { trackEvent } from '../lib/analytics';
 import { useRoom } from '../hooks/useRoom';
 import { usePaperBalls } from '../hooks/usePaperBalls';
-import { useCelebration } from '../hooks/useCelebration';
+import { useConfetti } from '../hooks/useConfetti';
 import UserCard from './UserCard';
 import { useState } from 'react';
 
@@ -25,16 +25,15 @@ export default function RoomView({ room, password, onJoinError }: Props) {
   const [role] = useState(loadRole);
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
 
-  const celebration = useCelebration();
+  const celebrateIfUnanimous = useConfetti();
   const { balls, throwBall: spawnBall } = usePaperBalls(gameAreaRef);
 
   const onReset = useCallback(() => {
     setSelectedCard(null);
-    celebration.stop();
-  }, [celebration.stop]);
+  }, []);
 
   const { users, revealed, vote, reveal, reset, throwBall } = useRoom(room.id, password, role, {
-    onReveal: celebration.celebrateIfUnanimous,
+    onReveal: celebrateIfUnanimous,
     onReset,
     onThrowBall: spawnBall,
     onUnauthorized: () => void signOut(),
@@ -84,10 +83,6 @@ export default function RoomView({ room, password, onJoinError }: Props) {
         key={u.id}
         user={u}
         revealed={revealed}
-        shaking={celebration.isCelebrating}
-        draggable={celebration.canDrag}
-        offset={celebration.offsets[u.id]}
-        onMouseDown={(e) => celebration.startDrag(e, u.id)}
         onThrow={handleThrow}
       />
     ));
@@ -99,13 +94,6 @@ export default function RoomView({ room, password, onJoinError }: Props) {
           <div className="user-info">
             <span>{room.name}</span>
             <small className="fw-normal">{account?.name}</small>
-            <button
-              className="btn-mute"
-              onClick={celebration.toggleMute}
-              title={celebration.isMuted ? 'Ativar som' : 'Desativar som'}
-            >
-              {celebration.isMuted ? '🔇' : '🔊'}
-            </button>
           </div>
           <div className="d-flex gap-2">
             <button className="btn btn-outline-light btn-sm" onClick={copyLink}>{copied ? 'link copiado!' : 'copiar link'}</button>
