@@ -9,6 +9,8 @@ interface Handlers {
   onReset: () => void;
   onThrowBall: (coord: Coord) => void;
   onUnauthorized: () => void;
+  onJoinError: (error: string) => void;
+  onRoomClosed: () => void;
 }
 
 /**
@@ -16,7 +18,7 @@ interface Handlers {
  * estiver montado; ao desmontar (ex.: logout) o socket é desconectado e o
  * servidor remove o usuário da sala.
  */
-export function useRoom(role: Role, handlers: Handlers) {
+export function useRoom(roomId: string, password: string | undefined, role: Role, handlers: Handlers) {
   const socketRef = useRef<Socket | null>(null);
   const [me, setMe] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>([]);
@@ -55,15 +57,23 @@ export function useRoom(role: Role, handlers: Handlers) {
 
     // Roda também em reconexões, para o usuário voltar à sala.
     socket.on('connect', () => {
-      socket.emit('join', { role });
-      socket.emit('init');
+      socket.emit('join', { roomId, role, password }, (res: { ok: boolean; error?: string }) => {
+        if (!res.ok) {
+          socket.disconnect();
+          handlersRef.current.onJoinError(res.error ?? 'server_error');
+        }
+      });
+    });
+    socket.on('roomClosed', () => {
+      socket.disconnect();
+      handlersRef.current.onRoomClosed();
     });
 
     return () => {
       socket.disconnect();
       socketRef.current = null;
     };
-    // O papel só é usado na entrada na sala.
+    // Sala, senha e papel só valem na entrada; mudar a sala remonta o componente.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -38,3 +38,14 @@ export interface PaperBall {
   rotation?: number;
   vr?: number;
 }
+
+export interface RoomInfo {
+  id: string;
+  name: string;
+  isPublic: boolean;
+  ownerId: string;
+  ownerName: string;
+  createdAt: string;
+  online: number;
+  isOwner?: boolean;
+}

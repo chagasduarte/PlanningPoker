@@ -63,7 +63,7 @@ export default function Home() {
     e.preventDefault();
     saveRole(role);
     trackEvent('Entrar', { type: role });
-    navigate('/room');
+    navigate('/rooms');
   };
 
   return (
@@ -102,23 +102,33 @@ export default function Home() {
                 sair
               </button>
             </div>
-            <div className="role-selector text-center mb-4">
-              <div className="row">
-                <div className="col-6">
-                  <div className={`role-card ${role === 'voter' ? 'selected' : ''}`} onClick={() => setRole('voter')}>
-                    <VoterIcon />
-                    <span>Vote</span>
-                  </div>
-                </div>
-                <div className="col-6">
-                  <div className={`role-card ${role === 'observer' ? 'selected' : ''}`} onClick={() => setRole('observer')}>
-                    <ObserverIcon />
-                    <span>Look</span>
-                  </div>
-                </div>
+            <div className="role-selector mb-4" role="radiogroup" aria-label="Como você quer participar?">
+              <div
+                role="radio"
+                aria-checked={role === 'voter'}
+                tabIndex={0}
+                className={`role-card ${role === 'voter' ? 'selected' : ''}`}
+                onClick={() => setRole('voter')}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setRole('voter')}
+              >
+                <VoterIcon />
+                <strong>Votante</strong>
+                <small>Participa da votação</small>
+              </div>
+              <div
+                role="radio"
+                aria-checked={role === 'observer'}
+                tabIndex={0}
+                className={`role-card ${role === 'observer' ? 'selected' : ''}`}
+                onClick={() => setRole('observer')}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setRole('observer')}
+              >
+                <ObserverIcon />
+                <strong>Observador</strong>
+                <small>Só acompanha</small>
               </div>
             </div>
-            <button className="btn btn-primary btn-sm w-100 mt-1">Entrar</button>
+            <button className="btn btn-primary btn-sm w-100 mt-1">Continuar</button>
           </form>
         )}
       </div>
