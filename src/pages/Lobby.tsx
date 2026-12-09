@@ -10,10 +10,18 @@ interface RoomList {
   mine: RoomInfo[];
 }
 
+const MIN_PASSWORD = 4;
+
 const CREATE_ERRORS: Record<string, string> = {
   invalid_name: 'Informe um nome de até 60 caracteres.',
-  invalid_password: 'Salas privadas exigem senha de 4 a 100 caracteres.',
+  invalid_password: `A senha deve ter de ${MIN_PASSWORD} a 100 caracteres.`,
+  unauthorized: 'Sua sessão expirou. Faça login novamente.',
 };
+
+function describeCreateError(err: unknown): string {
+  if (err instanceof ApiError) return CREATE_ERRORS[err.code] ?? `O servidor recusou a criação (${err.status}).`;
+  return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+}
 
 function RoomRow({ room, onDelete }: { room: RoomInfo; onDelete?: () => void }) {
   return (
@@ -57,6 +65,11 @@ export default function Lobby() {
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
+    // Validação no cliente, com o motivo sempre visível.
+    if (!name.trim()) return setCreateError('Informe um nome para a sala.');
+    if (!isPublic && password.length < MIN_PASSWORD) {
+      return setCreateError(`A senha deve ter pelo menos ${MIN_PASSWORD} caracteres (você digitou ${password.length}).`);
+    }
     setCreating(true);
     setCreateError(null);
     try {
@@ -67,7 +80,7 @@ export default function Lobby() {
       if (!isPublic) saveRoomPassword(room.id, password);
       navigate(`/room/${room.id}`);
     } catch (err) {
-      setCreateError(CREATE_ERRORS[(err as ApiError).code] ?? 'Não foi possível criar a sala.');
+      setCreateError(describeCreateError(err));
     } finally {
       setCreating(false);
     }
@@ -106,10 +119,17 @@ export default function Lobby() {
             <label><input type="radio" checked={!isPublic} onChange={() => setIsPublic(false)} /> Privada (com senha)</label>
           </div>
           {!isPublic && (
-            <input type="password" className="form-control" placeholder="Senha (mín. 4 caracteres)" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input
+              type="password"
+              autoComplete="new-password"
+              className="form-control"
+              placeholder={`Senha (mín. ${MIN_PASSWORD} caracteres)`}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           )}
           {createError && <div className="alert alert-warning py-2 mb-0">{createError}</div>}
-          <button className="btn btn-primary" disabled={creating || !name.trim()}>Criar e entrar</button>
+          <button className="btn btn-primary" disabled={creating}>{creating ? 'Criando…' : 'Criar e entrar'}</button>
         </form>
 
         <form onSubmit={joinByCode} className="input-group mb-4">
