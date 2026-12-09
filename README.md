@@ -1,27 +1,30 @@
-# PlanningPoker
+# Planning Poker (React)
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 18.2.6.
+Frontend em React + TypeScript + Vite. O backend (socket.io) fica em `../PlanningPoker.Api`.
 
-## Development server
+## Desenvolvimento
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+```bash
+# terminal 1 — API
+cd ../PlanningPoker.Api && npm start        # porta 3000
 
-## Code scaffolding
-
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+# terminal 2 — frontend
+cp .env.example .env                        # e ajuste VITE_SERVER_URL=http://localhost:3000
+npm install
+npm run dev                                 # http://localhost:5173
+```
 
 ## Build
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+```bash
+npm run build     # saída em dist/
+npm run preview
+```
 
-## Running unit tests
+## Estrutura
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
-
-## Running end-to-end tests
-
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
-
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- `src/pages/Home.tsx`, `Room.tsx`, `UserCard.tsx` — telas e componentes
+- `src/hooks/useRoom.ts` — conexão socket.io e estado da sala
+- `src/hooks/usePaperBalls.ts` — bolinhas de papel
+- `src/hooks/useCelebration.ts` — confete, Harlem Shake e arrastar jogadores
+- `src/lib/` — localStorage e analytics
