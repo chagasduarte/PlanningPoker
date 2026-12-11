@@ -17,21 +17,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar .NET
-        uses: actions/setup-dotnet@v4
+      - name: Configurar Node
+        uses: actions/setup-node@v4
         with:
-          dotnet-version: '8.0.x'
+          node-version: 22
+          cache: npm
 
-      - name: Restaurar dependências
-        run: dotnet restore
+      - name: Instalar dependências
+        run: npm ci
 
-      - name: Compilar solução
-        run: dotnet build --configuration Release --no-restore
+      - name: Verificar tipos
+        run: npx tsc -b
 
       - name: Executar testes
-        run: dotnet test --configuration Release --no-build
+        run: npm test
 
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
