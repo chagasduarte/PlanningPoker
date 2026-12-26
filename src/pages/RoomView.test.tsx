@@ -7,7 +7,7 @@ import { renderAt } from '../test/utils';
 import type { User } from '../types';
 
 const m = vi.hoisted(() => ({
-  room: { vote: vi.fn(), reveal: vi.fn(), reset: vi.fn(), throwBall: vi.fn(), users: [] as any[], revealed: false, handlers: null as any, args: [] as any[] },
+  room: { vote: vi.fn(), reveal: vi.fn(), reset: vi.fn(), throwBall: vi.fn(), users: [] as any[], me: undefined as any, revealed: false, handlers: null as any, args: [] as any[] },
   balls: { throwBall: vi.fn(), balls: [] as any[] },
   confetti: vi.fn(),
   signOut: vi.fn(),
@@ -19,24 +19,39 @@ vi.mock('../hooks/usePaperBalls', () => ({ usePaperBalls: () => m.balls }));
 vi.mock('../hooks/useConfetti', () => ({ useConfetti: () => m.confetti }));
 vi.mock('../auth', () => ({ useAuth: () => ({ account: { name: 'Ana' }, logout: m.signOut }) }));
 
-const ROOM = { id: 'r1', name: 'Minha Sala' } as any;
+const ROOM = { id: 'r1', name: 'Minha Sala', isPublic: true } as any;
 const u = (id: string, o: Partial<User> = {}): User => ({ id, name: `U${id}`, role: 'voter', ...o });
 const show = (props: Partial<React.ComponentProps<typeof RoomView>> = {}) =>
   renderAt(<RoomView room={ROOM} onJoinError={vi.fn()} {...props} />, { path: '/room/:roomId', entry: '/room/r1' });
 
 beforeEach(() => {
-  Object.assign(m.room, { users: [], revealed: false });
+  Object.assign(m.room, { users: [], me: undefined, revealed: false });
   Object.values(m.room).forEach((v) => (typeof v === 'function' && 'mockClear' in v ? (v as any).mockClear() : null));
   m.balls.balls = [];
   m.balls.throwBall.mockClear(); m.confetti.mockClear(); m.signOut.mockReset();
 });
 
 describe('RoomView', () => {
-  it('mostra nome da sala e do usuário e conecta com id, senha e papel', () => {
+  it('mostra nome e visibilidade da sala e conecta com id, senha e papel', () => {
     show({ password: 'pw' });
-    expect(screen.getByText('Minha Sala')).toBeInTheDocument();
-    expect(screen.getByText('Ana')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Minha Sala' })).toBeInTheDocument();
+    expect(screen.getByText('Pública')).toBeInTheDocument();
     expect(m.room.args.slice(0, 3)).toEqual(['r1', 'pw', 'voter']);
+  });
+
+  it('sala privada mostra o selo de privada; contador mostra quantas pessoas há na sala', () => {
+    m.room.users = [u('1'), u('2')];
+    show({ room: { ...ROOM, isPublic: false } });
+    expect(screen.getByText('🔒 Privada')).toBeInTheDocument();
+    expect(screen.getByTitle('Pessoas na sala')).toHaveTextContent('2');
+  });
+
+  it('destaca o próprio assento (com base no id do socket)', () => {
+    m.room.users = [u('1'), u('2')];
+    m.room.me = u('2');
+    const { container } = show();
+    expect(container.querySelector('#user-1')).not.toHaveClass('me');
+    expect(container.querySelector('#user-2')).toHaveClass('me');
   });
 
   it('usa o papel salvo (observador)', () => {
@@ -61,13 +76,20 @@ describe('RoomView', () => {
     delete window.gtag;
   });
 
-  it('observador seleciona a carta mas não envia voto', async () => {
+  it('observador não vê as cartas de voto, só um aviso', () => {
     saveRole('observer');
     show();
-    const btn = screen.getByRole('button', { name: 'G' });
-    await userEvent.click(btn);
-    expect(btn).toHaveClass('selected');
+    expect(screen.queryByRole('button', { name: 'G' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Você está observando/)).toBeInTheDocument();
     expect(m.room.vote).not.toHaveBeenCalled();
+  });
+
+  it('a carta escolhida fica marcada como pressionada (aria-pressed)', async () => {
+    show();
+    const btn = screen.getByRole('button', { name: 'P' });
+    expect(btn).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(btn);
+    expect(btn).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('onReset (do hook) limpa a carta selecionada', async () => {
@@ -107,11 +129,66 @@ describe('RoomView', () => {
     expect(m.room.reset).toHaveBeenCalled();
   });
 
-  it('distribui os jogadores nas áreas (3 topo, 2 baixo, 3 direita, 2 esquerda)', () => {
-    m.room.users = Array.from({ length: 10 }, (_, i) => u(String(i)));
+  it('distribui os jogadores metade em cima e metade embaixo, sem limite', () => {
+    const count = (c: HTMLElement, cls: string) => c.querySelectorAll(`.${cls} .user-card`).length;
+    m.room.users = Array.from({ length: 11 }, (_, i) => u(String(i)));
+    const { container, unmount } = show();
+    expect([count(container, 'seats-top'), count(container, 'seats-bottom')]).toEqual([6, 5]);
+    unmount();
+    m.room.users = Array.from({ length: 2 }, (_, i) => u(String(i)));
+    const second = show();
+    expect([count(second.container, 'seats-top'), count(second.container, 'seats-bottom')]).toEqual([1, 1]);
+  });
+
+  it('mostra o progresso da votação e quem falta votar', () => {
+    m.room.users = [u('1', { card: 'P' }), u('2', { name: 'Bia' }), u('3', { name: 'Caio' }), u('o', { role: 'observer' })];
+    show();
+    expect(screen.getByText('1 de 3 votaram')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Votos recebidos' })).toHaveAttribute('aria-valuenow', '1');
+    expect(screen.getByText('Aguardando: Bia, Caio')).toBeInTheDocument();
+  });
+
+  it('com muitos pendentes resume a lista de quem falta', () => {
+    m.room.users = ['a', 'b', 'c', 'd', 'e'].map((n) => u(n, { name: n.toUpperCase() }));
+    show();
+    expect(screen.getByText('Aguardando: A, B, C e mais 2')).toBeInTheDocument();
+  });
+
+  it('sem votantes mostra "Aguardando votantes…"', () => {
+    show();
+    expect(screen.getByText('Aguardando votantes…')).toBeInTheDocument();
+  });
+
+  it('revelado: mostra a distribuição dos votos, destacando o mais votado', () => {
+    m.room.revealed = true;
+    m.room.users = [u('1', { card: 'M' }), u('2', { card: 'M' }), u('3', { card: 'G' })];
     const { container } = show();
-    const count = (cls: string) => container.querySelectorAll(`.${cls} .user-card`).length;
-    expect([count('users-top'), count('users-button'), count('users-right'), count('users-left')]).toEqual([3, 2, 3, 2]);
+    const chips = [...container.querySelectorAll('.result-chip')];
+    expect(chips.map((c) => c.textContent)).toEqual(['M × 2', 'G × 1']);
+    expect(chips[0]).toHaveClass('top');
+    expect(chips[1]).not.toHaveClass('top');
+    expect(screen.queryByText(/Consenso/)).not.toBeInTheDocument();
+  });
+
+  it('revelado com todos iguais: mostra "Consenso!"', () => {
+    m.room.revealed = true;
+    m.room.users = [u('1', { card: 'P' }), u('2', { card: 'P' })];
+    show();
+    expect(screen.getByText(/Consenso!/)).toBeInTheDocument();
+  });
+
+  it('um único votante não é consenso', () => {
+    m.room.revealed = true;
+    m.room.users = [u('1', { card: 'P' })];
+    show();
+    expect(screen.queryByText(/Consenso/)).not.toBeInTheDocument();
+  });
+
+  it('revelado sem nenhum voto avisa que ninguém votou', () => {
+    m.room.revealed = true;
+    m.room.users = [u('o', { role: 'observer' })];
+    show();
+    expect(screen.getByText('Ninguém votou nesta rodada.')).toBeInTheDocument();
   });
 
   it('conecta os handlers do hook: reveal→confete, throwBall→bolinha', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Coord, RoomInfo, User } from '../types';
 import { loadRole } from '../lib/storage';
@@ -8,9 +8,13 @@ import { useRoom } from '../hooks/useRoom';
 import { usePaperBalls } from '../hooks/usePaperBalls';
 import { useConfetti } from '../hooks/useConfetti';
 import UserCard from './UserCard';
-import { useState } from 'react';
 
-const CARDS = ['PP', 'P', 'M', 'G'];
+const CARDS = [
+  { value: 'PP', label: 'Muito pequeno' },
+  { value: 'P', label: 'Pequeno' },
+  { value: 'M', label: 'Médio' },
+  { value: 'G', label: 'Grande' },
+];
 
 interface Props {
   room: RoomInfo;
@@ -18,10 +22,17 @@ interface Props {
   onJoinError: (error: string) => void;
 }
 
+/** Distribuição dos votos revelados, do mais votado para o menos votado. */
+function tally(voters: User[]) {
+  const counts = new Map<string, number>();
+  voters.forEach((u) => u.card && counts.set(u.card, (counts.get(u.card) ?? 0) + 1));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
+
 export default function RoomView({ room, password, onJoinError }: Props) {
   const navigate = useNavigate();
   const gameAreaRef = useRef<HTMLDivElement>(null);
-  const { account, logout: signOut } = useAuth();
+  const { logout: signOut } = useAuth();
   const [role] = useState(loadRole);
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
 
@@ -32,7 +43,7 @@ export default function RoomView({ room, password, onJoinError }: Props) {
     setSelectedCard(null);
   }, []);
 
-  const { users, revealed, vote, reveal, reset, throwBall } = useRoom(room.id, password, role, {
+  const { me, users, revealed, vote, reveal, reset, throwBall } = useRoom(room.id, password, role, {
     onReveal: celebrateIfUnanimous,
     onReset,
     onThrowBall: spawnBall,
@@ -44,8 +55,12 @@ export default function RoomView({ room, password, onJoinError }: Props) {
     },
   });
 
-  const voters = users.filter((u) => u.role === 'voter');
-  const allVoted = voters.length > 0 && voters.every((u) => u.card !== undefined);
+  const voters = useMemo(() => users.filter((u) => u.role === 'voter'), [users]);
+  const voted = voters.filter((u) => u.card !== undefined);
+  const allVoted = voters.length > 0 && voted.length === voters.length;
+  const pending = voters.filter((u) => u.card === undefined);
+  const results = useMemo(() => tally(voters), [voters]);
+  const unanimous = results.length === 1 && voters.length > 1;
 
   const handleVote = (card: string) => {
     setSelectedCard(card);
@@ -77,44 +92,81 @@ export default function RoomView({ room, password, onJoinError }: Props) {
     navigate('/', { replace: true });
   };
 
-  const renderCards = (list: User[]) =>
+  // Sem limite de jogadores: metade em cima e metade embaixo da mesa.
+  const half = Math.ceil(users.length / 2);
+  const seats = (list: User[]) =>
     list.map((u) => (
-      <UserCard
-        key={u.id}
-        user={u}
-        revealed={revealed}
-        onThrow={handleThrow}
-      />
+      <UserCard key={u.id} user={u} revealed={revealed} isMe={u.id === me?.id} onThrow={handleThrow} />
     ));
 
-  return (
-    <>
-      <div ref={gameAreaRef} className="poker-room game-area">
-        <div className="user">
-          <div className="user-info">
-            <span>{room.name}</span>
-            <small className="fw-normal">{account?.name}</small>
-          </div>
-          <div className="d-flex gap-2">
-            <button className="btn btn-outline-light btn-sm" onClick={copyLink}>{copied ? 'link copiado!' : 'copiar link'}</button>
-            <button className="btn btn-outline-light btn-sm" onClick={leave}>sair da sala</button>
-            <button className="btn btn-success btn-sm" onClick={logout}>logout</button>
-          </div>
-        </div>
+  const pendingNames =
+    pending.length <= 3
+      ? pending.map((u) => u.name).join(', ')
+      : `${pending.slice(0, 3).map((u) => u.name).join(', ')} e mais ${pending.length - 3}`;
 
-        <div className="main-area">
-          <div className="users-left">{renderCards(users.slice(8, 10))}</div>
-          <div className="users-top">{renderCards(users.slice(0, 3))}</div>
-          <div className="mesa">
-            {!revealed ? (
-              <button className="btn btn-primary" onClick={reveal} disabled={!allVoted}>Revelar Cartas</button>
-            ) : (
-              <button className="btn btn-zerar" onClick={reset}>Zerar Votação</button>
-            )}
-          </div>
-          <div className="users-right">{renderCards(users.slice(5, 8))}</div>
-          <div className="users-button">{renderCards(users.slice(3, 5))}</div>
+  return (
+    <div className="room-page">
+      <header className="room-bar">
+        <div className="room-title">
+          <h1 title={room.name}>{room.name}</h1>
+          <span className="pill">{room.isPublic ? 'Pública' : '🔒 Privada'}</span>
+          <span className="pill" title="Pessoas na sala">👥 {users.length}</span>
         </div>
+        <div className="room-actions">
+          <button className="btn btn-ghost btn-sm" onClick={copyLink}>{copied ? 'link copiado!' : 'copiar link'}</button>
+          <button className="btn btn-ghost btn-sm" onClick={leave}>sair da sala</button>
+          <button className="btn btn-ghost btn-sm" onClick={logout}>logout</button>
+        </div>
+      </header>
+
+      <main ref={gameAreaRef} className="game-area">
+        <div className="seats seats-top">{seats(users.slice(0, half))}</div>
+
+        <section className="mesa" aria-live="polite">
+          {revealed ? (
+            <>
+              {results.length > 0 ? (
+                <>
+                  <div className="results">
+                    {results.map(([card, count], i) => (
+                      <span key={card} className={`result-chip ${i === 0 ? 'top' : ''}`}>
+                        <strong>{card}</strong> × {count}
+                      </span>
+                    ))}
+                  </div>
+                  {unanimous && <p className="consensus">🎉 Consenso!</p>}
+                </>
+              ) : (
+                <p className="mesa-status">Ninguém votou nesta rodada.</p>
+              )}
+              <button className="btn btn-primary" onClick={reset}>Zerar Votação</button>
+            </>
+          ) : (
+            <>
+              <p className="mesa-status">
+                {voters.length === 0
+                  ? 'Aguardando votantes…'
+                  : `${voted.length} de ${voters.length} votaram`}
+              </p>
+              {voters.length > 0 && (
+                <div
+                  className="progress-track"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={voters.length}
+                  aria-valuenow={voted.length}
+                  aria-label="Votos recebidos"
+                >
+                  <div className="progress-fill" style={{ width: `${(voted.length / voters.length) * 100}%` }} />
+                </div>
+              )}
+              <button className="btn btn-primary" onClick={reveal} disabled={!allVoted}>Revelar Cartas</button>
+              {pending.length > 0 && <p className="mesa-hint">Aguardando: {pendingNames}</p>}
+            </>
+          )}
+        </section>
+
+        <div className="seats seats-bottom">{seats(users.slice(half))}</div>
 
         {balls.map((ball) => (
           <div
@@ -123,20 +175,30 @@ export default function RoomView({ room, password, onJoinError }: Props) {
             style={{ left: ball.x, top: ball.y, display: ball.isVisible ? 'block' : 'none' }}
           />
         ))}
-      </div>
+      </main>
 
-      <div className="vote-area">
-        {CARDS.map((card) => (
-          <div className="vote-card" key={card}>
-            <button
-              className={`vote-avatar ${selectedCard === card ? 'selected' : ''}`}
-              onClick={() => handleVote(card)}
-            >
-              {card}
-            </button>
-          </div>
-        ))}
-      </div>
-    </>
+      <footer className="vote-area">
+        {role === 'observer' ? (
+          <p className="observer-note">👁 Você está observando. Troque para votante na tela inicial para participar.</p>
+        ) : (
+          <>
+            <span className="vote-label">Escolha o tamanho da sua estimativa</span>
+            <div className="vote-cards">
+              {CARDS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  title={label}
+                  className={`vote-avatar ${selectedCard === value ? 'selected' : ''}`}
+                  aria-pressed={selectedCard === value}
+                  onClick={() => handleVote(value)}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </footer>
+    </div>
   );
 }

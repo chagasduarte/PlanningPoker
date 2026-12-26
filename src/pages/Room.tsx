@@ -32,12 +32,17 @@ export default function Room() {
     };
   }, [roomId]);
 
-  if (load.state === 'loading') return null;
+  if (load.state === 'loading') {
+    return <div className="loading"><div className="spinner" role="status" aria-label="Carregando sala" /></div>;
+  }
   if (load.state !== 'ready') {
     return (
-      <div className="home text-white text-center pt-5">
-        <p>{load.state === 'notfound' ? 'Sala não encontrada.' : 'Não foi possível carregar a sala.'}</p>
-        <Link to="/lobby" className="btn btn-light btn-sm">Voltar às salas</Link>
+      <div className="center-card">
+        <div className="panel">
+          <div className="icon" aria-hidden="true">{load.state === 'notfound' ? '🔍' : '⚠️'}</div>
+          <p>{load.state === 'notfound' ? 'Sala não encontrada.' : 'Não foi possível carregar a sala.'}</p>
+          <Link to="/lobby" className="btn btn-primary">Voltar às salas</Link>
+        </div>
       </div>
     );
   }
@@ -53,11 +58,12 @@ export default function Room() {
       setPassword(input);
     };
     return (
-      <div className="home">
-        <form onSubmit={submit} className="container pt-5 d-flex flex-column gap-2 text-white" style={{ maxWidth: 360 }}>
-          <h4>🔒 {room.name}</h4>
-          <small>Sala privada de {room.ownerName}. Informe a senha para entrar.</small>
-          {error && <div className="alert alert-warning py-2 mb-0">{error}</div>}
+      <div className="center-card">
+        <form onSubmit={submit} className="panel d-flex flex-column gap-2">
+          <div className="icon" aria-hidden="true">🔒</div>
+          <h1 className="h5 m-0">{room.name}</h1>
+          <p className="muted small mb-2">Sala privada de {room.ownerName}. Informe a senha para entrar.</p>
+          {error && <div className="alert alert-warning py-2 mb-0" role="alert">{error}</div>}
           <input
             type="password"
             autoFocus
@@ -67,7 +73,7 @@ export default function Room() {
             onChange={(e) => setInput(e.target.value)}
           />
           <button className="btn btn-primary" disabled={!input}>Entrar</button>
-          <Link to="/lobby" className="btn btn-link text-white">Voltar</Link>
+          <Link to="/lobby" className="btn btn-ghost">Voltar</Link>
         </form>
       </div>
     );

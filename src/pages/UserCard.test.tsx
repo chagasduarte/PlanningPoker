@@ -24,6 +24,26 @@ describe('UserCard', () => {
     expect(avatar(container)).toHaveClass('observe');
   });
 
+  it('isMe adiciona a classe "me"; sem isMe não tem', () => {
+    const { container, rerender } = render(<UserCard user={user()} revealed={false} onThrow={vi.fn()} />);
+    expect(container.querySelector('.user-card')).not.toHaveClass('me');
+    rerender(<UserCard user={user()} revealed={false} isMe onThrow={vi.fn()} />);
+    expect(container.querySelector('.user-card')).toHaveClass('me');
+    expect(screen.getByText('(você)')).toBeInTheDocument();
+  });
+
+  it('funciona pelo teclado (Enter e espaço) e é focável', async () => {
+    const onThrow = vi.fn();
+    const { container } = render(<UserCard user={user()} revealed={false} onThrow={onThrow} />);
+    const card = container.querySelector('.user-card') as HTMLElement;
+    expect(card).toHaveAttribute('role', 'button');
+    card.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard(' ');
+    await userEvent.keyboard('a');
+    expect(onThrow).toHaveBeenCalledTimes(2);
+  });
+
   it('clicar chama onThrow com o elemento do cartão', async () => {
     const onThrow = vi.fn();
     const { container } = render(<UserCard user={user()} revealed={false} onThrow={onThrow} />);

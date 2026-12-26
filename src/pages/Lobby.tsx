@@ -25,14 +25,17 @@ function describeCreateError(err: unknown): string {
 
 function RoomRow({ room, onDelete }: { room: RoomInfo; onDelete?: () => void }) {
   return (
-    <li className="list-group-item d-flex justify-content-between align-items-center">
-      <div>
-        <strong>{room.isPublic ? '' : '🔒 '}{room.name}</strong>
-        <div className="small text-muted">por {room.ownerName} · {room.online} online</div>
+    <li className="room-item">
+      <div className="room-info">
+        <strong className="room-name">{room.isPublic ? '' : '🔒 '}{room.name}</strong>
+        <div className="room-meta">
+          <span className={`dot ${room.online === 0 ? 'off' : ''}`} aria-hidden="true" />
+          por {room.ownerName} · {room.online} online
+        </div>
       </div>
-      <div className="d-flex gap-2">
+      <div className="actions">
         {onDelete && (
-          <button className="btn btn-outline-danger btn-sm" onClick={onDelete}>apagar</button>
+          <button className="btn btn-danger-ghost btn-sm" onClick={onDelete}>apagar</button>
         )}
         <Link to={`/room/${room.id}`} className="btn btn-primary btn-sm">entrar</Link>
       </div>
@@ -100,59 +103,91 @@ export default function Lobby() {
   };
 
   return (
-    <div className="home">
-      <div className="container py-4" style={{ maxWidth: 720 }}>
-        <div className="d-flex justify-content-between align-items-center text-white mb-4">
-          <h3 className="m-0">Salas</h3>
-          <div className="d-flex align-items-center gap-2">
-            <span>{account?.name}</span>
-            <Link to="/" className="btn btn-outline-light btn-sm">perfil</Link>
-            <button className="btn btn-outline-light btn-sm" onClick={logout}>logout</button>
-          </div>
+    <div className="lobby">
+      <header className="topbar">
+        <Link to="/" className="brand" aria-label="Planning Poker">
+          <img
+            alt=""
+            src="https://images.vexels.com/media/users/3/331657/isolated/preview/7c5aee42777eadcc524c1adfa3d811a2-pair-of-aces-and-poker-chips.png?width=1040"
+          />
+          Planning Poker
+        </Link>
+        <div className="topbar-user">
+          {account?.avatarUrl ? (
+            <img src={account.avatarUrl} alt="" className="rounded-circle" />
+          ) : (
+            <span className="avatar-fallback" aria-hidden="true">{account?.name?.charAt(0).toUpperCase()}</span>
+          )}
+          <span>{account?.name}</span>
+          <Link to="/" className="btn btn-ghost btn-sm">perfil</Link>
+          <button className="btn btn-ghost btn-sm" onClick={logout}>logout</button>
+        </div>
+      </header>
+
+      <main className="lobby-main">
+        <div className="lobby-side">
+          <form onSubmit={create} className="panel d-flex flex-column gap-3">
+            <h2 className="panel-title m-0">Criar sala</h2>
+            <input
+              className="form-control"
+              placeholder="Nome da sala"
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <div className="visibility" role="group" aria-label="Visibilidade">
+              <label className="seg"><input type="radio" name="visibility" checked={isPublic} onChange={() => setIsPublic(true)} /> Pública</label>
+              <label className="seg"><input type="radio" name="visibility" checked={!isPublic} onChange={() => setIsPublic(false)} /> Privada (com senha)</label>
+            </div>
+            {!isPublic && (
+              <input
+                type="password"
+                autoComplete="new-password"
+                className="form-control"
+                placeholder={`Senha (mín. ${MIN_PASSWORD} caracteres)`}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            )}
+            {createError && <div className="alert alert-warning py-2 mb-0" role="alert">{createError}</div>}
+            <button className="btn btn-primary" disabled={creating}>{creating ? 'Criando…' : 'Criar e entrar'}</button>
+          </form>
+
+          <form onSubmit={joinByCode} className="panel d-flex flex-column gap-2">
+            <h2 className="panel-title m-0">Tem um convite?</h2>
+            <div className="input-group">
+              <input
+                className="form-control"
+                placeholder="Código ou link"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+              <button className="btn btn-ghost" disabled={!code.trim()}>Entrar</button>
+            </div>
+          </form>
         </div>
 
-        <form onSubmit={create} className="card card-body mb-4 gap-2">
-          <h5 className="m-0">Criar sala</h5>
-          <input className="form-control" placeholder="Nome da sala" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-          <div className="d-flex gap-3">
-            <label><input type="radio" checked={isPublic} onChange={() => setIsPublic(true)} /> Pública</label>
-            <label><input type="radio" checked={!isPublic} onChange={() => setIsPublic(false)} /> Privada (com senha)</label>
-          </div>
-          {!isPublic && (
-            <input
-              type="password"
-              autoComplete="new-password"
-              className="form-control"
-              placeholder={`Senha (mín. ${MIN_PASSWORD} caracteres)`}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+        <div>
+          {loadError && <div className="alert alert-danger" role="alert">Não foi possível carregar as salas.</div>}
+          {!rooms && !loadError && (
+            <div className="loading py-5"><div className="spinner" role="status" aria-label="Carregando salas" /></div>
           )}
-          {createError && <div className="alert alert-warning py-2 mb-0">{createError}</div>}
-          <button className="btn btn-primary" disabled={creating}>{creating ? 'Criando…' : 'Criar e entrar'}</button>
-        </form>
-
-        <form onSubmit={joinByCode} className="input-group mb-4">
-          <input className="form-control" placeholder="Código ou link de uma sala" value={code} onChange={(e) => setCode(e.target.value)} />
-          <button className="btn btn-light" disabled={!code.trim()}>Entrar</button>
-        </form>
-
-        {loadError && <div className="alert alert-danger">Não foi possível carregar as salas.</div>}
-        {rooms && (
-          <>
-            <h5 className="text-white">Minhas salas</h5>
-            <ul className="list-group mb-4">
-              {rooms.mine.length === 0 && <li className="list-group-item text-muted">Você ainda não criou salas.</li>}
-              {rooms.mine.map((r) => <RoomRow key={r.id} room={r} onDelete={() => remove(r)} />)}
-            </ul>
-            <h5 className="text-white">Salas públicas</h5>
-            <ul className="list-group">
-              {rooms.public.length === 0 && <li className="list-group-item text-muted">Nenhuma sala pública no momento.</li>}
-              {rooms.public.map((r) => <RoomRow key={r.id} room={r} />)}
-            </ul>
-          </>
-        )}
-      </div>
+          {rooms && (
+            <>
+              <h2 className="section-title">Minhas salas</h2>
+              <ul className="room-list">
+                {rooms.mine.length === 0 && <li className="room-empty">Você ainda não criou salas.</li>}
+                {rooms.mine.map((r) => <RoomRow key={r.id} room={r} onDelete={() => remove(r)} />)}
+              </ul>
+              <h2 className="section-title">Salas públicas</h2>
+              <ul className="room-list">
+                {rooms.public.length === 0 && <li className="room-empty">Nenhuma sala pública no momento.</li>}
+                {rooms.public.map((r) => <RoomRow key={r.id} room={r} />)}
+              </ul>
+            </>
+          )}
+        </div>
+      </main>
     </div>
   );
 }
